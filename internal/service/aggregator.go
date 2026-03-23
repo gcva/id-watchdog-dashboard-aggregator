@@ -6,6 +6,16 @@ import (
 	"id-watchdog-dashboard-aggregator/internal/model"
 )
 
+type userResult struct {
+	user *model.User
+	err  error
+}
+
+type todosResult struct {
+	todos *model.TodosResponse
+	err   error
+}
+
 type UserGet interface {
 	GetUser(ctx context.Context, id int) (*model.User, error)
 }
@@ -45,24 +55,37 @@ func todoFilter(todos *model.TodosResponse) (int, *string) {
 }
 
 func (s *AggregatorService) GetAggregatedResponse(ctx context.Context, id int) (*model.AggregatedResponse, error) {
-	user, err := s.users.GetUser(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch user: %w", err)
+	userCh := make(chan userResult, 1)
+	todosCh := make(chan todosResult, 1)
+
+	go func() {
+		user, err := s.users.GetUser(ctx, id)
+		userCh <- userResult{user, err}
+	}()
+
+	go func() {
+		todos, err := s.todos.GetTodos(ctx, id)
+		todosCh <- todosResult{todos, err}
+	}()
+
+	uRes := <-userCh
+	if uRes.err != nil {
+		return nil, fmt.Errorf("failed to fetch user: %w", uRes.err)
 	}
 
 	response := &model.AggregatedResponse{
-		ID:       user.ID,
-		FullName: user.FirstName + " " + user.LastName,
-		Status:   calculateStatus(user.Age),
+		ID:       uRes.user.ID,
+		FullName: uRes.user.FirstName + " " + uRes.user.LastName,
+		Status:   calculateStatus(uRes.user.Age),
 	}
 
-	todos, err := s.todos.GetTodos(ctx, id)
-	if err != nil {
+	tRes := <-todosCh
+	if tRes.err != nil {
 		warning := "todos unavailable"
 		response.ErrorWarning = &warning
 		return response, nil
 	}
-	pendingTaskCount, nextUrgentTask := todoFilter(todos)
+	pendingTaskCount, nextUrgentTask := todoFilter(tRes.todos)
 	response.PendingTaskCount = pendingTaskCount
 	response.NextUrgentTask = nextUrgentTask
 
