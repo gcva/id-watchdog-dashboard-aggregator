@@ -11,7 +11,7 @@ A Backend for Frontend (BFF) API that aggregates user profile and todo data from
 1. Clone the repository:
 
 ```bash
-git clone <your-repo-url>
+git clone <repo-url>
 cd id-watchdog-dashboard-aggregator
 ```
 
@@ -54,4 +54,20 @@ curl http://localhost:8080/dashboard/1
   "next_urgent_task": "Do something important",
   "error_warning": null
 }
+```
+
+## Testing
+
+Run all tests:
+
+```bash
+go test ./...
+```
+
+Run tests for a specific package:
+
+```bash
+go test ./internal/service/...
+go test ./internal/handler/...
+go test ./internal/client/...
 ```

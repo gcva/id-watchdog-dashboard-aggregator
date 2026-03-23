@@ -2,6 +2,8 @@ package handler
 
 import (
 	"context"
+	"errors"
+	"id-watchdog-dashboard-aggregator/internal/client"
 	"id-watchdog-dashboard-aggregator/internal/model"
 	"net/http"
 	"strconv"
@@ -30,6 +32,14 @@ func (h *DashboardHandler) GetDashboardInfo(c *gin.Context) {
 
 	response, err := h.service.GetAggregatedResponse(c.Request.Context(), id)
 	if err != nil {
+		if errors.Is(err, client.ErrInvalidUserID) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			c.JSON(http.StatusGatewayTimeout, gin.H{"error": "upstream request timed out"})
+			return
+		}
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
